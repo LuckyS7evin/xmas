@@ -6,7 +6,7 @@ Une petite application web pour suivre le Père Noël pendant sa tournée du 24 
 
 ## Fonctionnalités
 
-- **Suivi en direct.** Le Père Noël suit minuit local d'est en ouest, de Kiritimati (UTC+14) à l'île Baker (UTC−12), en passant par environ 200 villes. Il survole la ville choisie dans les réglages (Paris par défaut) à **minuit pile**.
+- **Suivi en direct.** Le Père Noël suit minuit local d'est en ouest, de Kiritimati (UTC+14) à l'île Baker (UTC−12), en passant par environ 200 villes. Il survole la ville choisie dans les réglages (Paris par défaut) à **minuit pile**, ou plus tôt si vous ouvrez les cadeaux le soir du 24 (réglage « Heure de passage »).
 - **Écran principal.** Ville survolée, globe animé, compteur de cadeaux qui défile, avancement du voyage et heure d'arrivée chez vous. Avant le 24 : compte à rebours au Pôle Nord.
 - **Cadeaux pour notre ville**, distribués dans le quart d'heure avant minuit.
 - **Carte.** Globe à faire tourner au doigt, zoom par pincement, villes cliquables avec leur heure de passage.
