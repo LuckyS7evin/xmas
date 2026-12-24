@@ -8,7 +8,7 @@
 - `index.html` contient le `<symbol id="sleigh">` réutilisé partout (ne pas donner cet id à un autre élément).
 - Animations en CSS pur ; toujours respecter `prefers-reduced-motion`.
 - Palette et polices : variables CSS dans `:root`, redéfinies pour `:root[data-theme=nuit]` (jamais de couleur en dur pour un fond/texte/ombre de carte) ; Fraunces / Nunito Sans hébergées dans `src/fonts`.
-- Hors ligne : `public/sw.js` (stale-while-revalidate) + pré-cache des ressources depuis `main.ts`. Changer `CACHE` dans les deux si besoin de purger.
+- Hors ligne : `public/sw.js` (pages en réseau d'abord avec repli cache après 3 s, `assets/` en cache d'abord) + pré-cache des ressources depuis `main.ts`. Changer `CACHE` dans les deux si besoin de purger.
 - Tests manuels : `?demo=1`, `?at=<ISO>`. Vérifier `npx tsc` avant de committer.
 
 Commandes : `npm run dev`, `npm run build`, `npm run preview`, `npm run icons`.
