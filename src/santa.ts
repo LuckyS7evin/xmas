@@ -18,12 +18,13 @@ function offset(tz: string, t: number): number {
 }
 
 export type Stop = City & { t: number; cum: number; km: number };
-export type Trip = { year: number; home: string; stops: Stop[]; start: number; end: number; total: number };
+export type Trip = { year: number; home: string; early: number; homeT: number; stops: Stop[]; start: number; end: number; total: number };
 
-/** Trajet de l'année. La maison (home) est une étape survolée à minuit pile. */
-export function buildTrip(year: number, home: City): Trip {
+/** Trajet de l'année. La maison (home) est survolée à minuit pile, ou `early` minutes avant (détour spécial). */
+export function buildTrip(year: number, home: City, early = 0): Trip {
   const groups = new Map<number, City[]>();
-  const list = CITIES.some((c) => c.name === home.name) ? CITIES : [...CITIES, home];
+  const others = CITIES.filter((c) => c.name !== home.name);
+  const list = early > 0 ? others : [...others, home];
   for (const c of list) {
     const m = midnight(c.tz, year);
     groups.set(m, [...(groups.get(m) ?? []), c]);
@@ -46,6 +47,8 @@ export function buildTrip(year: number, home: City): Trip {
       stops.push({ ...c, t, cum: 0, km: 0 });
     });
   }
+  const homeT = midnight(home.tz, year) - early * MIN;
+  if (early > 0) stops.push({ ...home, t: homeT, cum: 0, km: 0 });
   stops.sort((a, b) => a.t - b.t);
   const start = stops[0].t - 60 * MIN, end = stops[stops.length - 1].t + 60 * MIN;
   stops.unshift({ ...POLE, t: start, cum: 0, km: 0 });
@@ -54,7 +57,7 @@ export function buildTrip(year: number, home: City): Trip {
     stops[i].cum = stops[i - 1].cum + stops[i].pop;
     stops[i].km = stops[i - 1].km + dist(stops[i - 1], stops[i]);
   }
-  return { year, home: home.name, stops, start, end, total: stops[stops.length - 1].cum };
+  return { year, home: home.name, early, homeT, stops, start, end, total: stops[stops.length - 1].cum };
 }
 
 const R = Math.PI / 180;
@@ -90,14 +93,14 @@ export function state(trip: Trip, now: number, home: City): State {
   const delivered = now <= trip.start ? 0 : now >= trip.end ? trip.total : a.cum + b.pop * f;
   const gifts = (KIDS * delivered) / trip.total;
   const homeMidnight = midnight(home.tz, trip.year);
-  const mode: Mode = now < trip.start ? 'pole' : now >= trip.end ? 'rentre' : now < homeMidnight ? 'vol' : 'passe';
+  const mode: Mode = now < trip.start ? 'pole' : now >= trip.end ? 'rentre' : now < trip.homeT ? 'vol' : 'passe';
   return {
     mode, i, f, pos: now <= trip.start || now >= trip.end ? POLE : slerp(a, b, f),
     here: f < 0.5 ? a : b, next: b,
     gifts, progress: Math.min(1, Math.max(0, (now - trip.start) / (trip.end - trip.start))),
     km: now <= trip.start ? 0 : a.km + (b.km - a.km) * f,
     cookies: Math.round(gifts / 2.6), milk: Math.round(gifts / 5.2),
-    homeMidnight, homeArrival: homeMidnight, countdown: Math.max(0, trip.start - now),
+    homeMidnight, homeArrival: trip.homeT, countdown: Math.max(0, trip.start - now),
   };
 }
 
