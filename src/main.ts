@@ -15,7 +15,7 @@ const SPEED = 600; // ~27 h de tournée en 2 min 40
 function now(): number {
   if (!demo) {
     const n = Date.now() + shift;
-    if (tripYear(n) !== trip.year) trip = buildTrip(tripYear(n), home());
+    if (tripYear(n) !== trip.year) trip = buildTrip(tripYear(n), home(), settings.early);
     return n;
   }
   const span = trip.end - trip.start + 70 * 60_000;
@@ -25,7 +25,7 @@ function now(): number {
 /* ---------- stockage ---------- */
 const load = <T>(k: string, d: T): T => { try { return { ...d, ...JSON.parse(localStorage.getItem(k) || '{}') }; } catch { return d; } };
 const save = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* mode privé */ } };
-const settings = load('traineau.settings', { names: '', city: HOME_DEFAULT.name, sound: false, theme: 'auto' });
+const settings = load('traineau.settings', { names: '', city: HOME_DEFAULT.name, sound: false, theme: 'auto', early: 0 });
 const letter = load('traineau.letter', { text: '', wishes: '', sig: '', sent: 0 });
 const home = (): City => CITIES.find((c) => c.name === settings.city) ?? HOME_DEFAULT;
 
@@ -45,6 +45,8 @@ function countdown(ms: number) {
   return d > 0 ? `${d} j ${h} h ${pad(m)}` : `${h} h ${pad(m)} min ${pad(s % 60)} s`;
 }
 const kidNames = () => settings.names.split(/\s*(?:&|,|\bet\b)\s*/).map((x) => x.trim()).filter(Boolean);
+/** Heure de passage chez nous, en texte : « minuit pile » ou « 21 h 00 ». */
+const arrivalText = () => (settings.early ? hm(trip.homeT, home().tz) : 'minuit pile');
 const houseOf = () => (settings.names.trim() ? `La maison de ${esc(settings.names.trim())}` : `La maison à ${esc(home().name)}`);
 
 /* ---------- icônes ---------- */
@@ -151,7 +153,7 @@ function tickHome() {
     set('gifts', nf.format(Math.floor(s.gifts))); set('giftsL', 'cadeaux déposés');
     set('pct', Math.floor(s.progress * 100) + ' %'); set('pctL', 'du voyage');
     if (s.mode === 'vol') {
-      set('arrive', 'Il arrive à <em>minuit pile</em>');
+      set('arrive', `Il arrive à <em>${arrivalText()}</em>`);
       set('hush', s.homeArrival - now() < 3_600_000 ? 'Vite, au lit ! Il approche…' : 'Chut… il faut dormir !');
     } else {
       set('arrive', 'Il est <em>passé !</em>'); set('hush', now() < s.homeMidnight + MORNING ? 'Un petit mot t’attendra au réveil…' : 'Les cadeaux sont sous le sapin…');
@@ -359,7 +361,7 @@ const WORLD = 8_100_000_000;
 /** Cadeaux pour la ville choisie : distribués pendant le quart d'heure avant minuit. */
 function cityGifts(t: number) {
   const h = home(), total = Math.max(1, Math.round((h.pop * 1e6 * KIDS) / WORLD));
-  const m = state(trip, t, h).homeMidnight, f = Math.min(1, Math.max(0, (t - (m - 15 * 60_000)) / (15 * 60_000)));
+  const m = trip.homeT, f = Math.min(1, Math.max(0, (t - (m - 15 * 60_000)) / (15 * 60_000)));
   const kids = kidNames().length;
   return { total, done: Math.floor(total * f), kids };
 }
@@ -382,7 +384,7 @@ function nightView() {
 function tickNight() {
   const s = state(trip, now(), home());
   const txt = s.mode === 'pole' ? 'Le Père Noël se repose au Pôle Nord.' : s.mode === 'rentre' ? 'Joyeux Noël. Fais de beaux rêves.'
-    : s.mode === 'passe' ? 'Il est passé… Dors bien.' : `Il vole au-dessus ${de(s.here.name)}.<br>Dors vite, il arrive à minuit.`;
+    : s.mode === 'passe' ? 'Il est passé… Dors bien.' : `Il vole au-dessus ${de(s.here.name)}.<br>Dors vite, il arrive à ${arrivalText()}.`;
   const e = document.getElementById('vt');
   if (e && e.innerHTML !== txt) e.innerHTML = txt;
 }
@@ -469,7 +471,9 @@ function settingsView() {
   <form class="card up d2" id="sf">
     <label class="field"><span>Prénoms des enfants</span><input name="names" value="${esc(settings.names)}" placeholder="Léa &amp; Tom" autocomplete="off"></label>
     <label class="field"><span>Notre ville</span><select name="city">${opts}</select></label>
-    <p class="hint">Le Père Noël passe chez vous à minuit pile, heure locale.</p>
+    <label class="field"><span>Heure de passage chez nous</span><select name="early">${[[0, 'Minuit pile (comme partout)'], [30, '23 h 30'], [60, '23 h'], [90, '22 h 30'], [120, '22 h'], [150, '21 h 30'], [180, '21 h'], [210, '20 h 30'], [240, '20 h'], [300, '19 h'], [360, '18 h']]
+      .map(([v, l]) => `<option value="${v}"${settings.early === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+    <p class="hint">Pour ouvrir les cadeaux le soir du 24 : le Père Noël fait un détour spécial par chez vous à cette heure-là (heure locale).</p>
     <label class="field" style="margin-top:18px"><span>Thème</span><select name="theme">${[['auto', 'Automatique (nuit de 18 h à 7 h)'], ['jour', 'Toujours jour'], ['nuit', 'Toujours nuit']]
       .map(([v, l]) => `<option value="${v}"${settings.theme === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
   </form>
@@ -479,7 +483,7 @@ function bindSettings() {
   const f = document.getElementById('sf') as HTMLFormElement;
   f.addEventListener('input', () => {
     const d = new FormData(f);
-    Object.assign(settings, { names: String(d.get('names')), city: String(d.get('city')), theme: String(d.get('theme')) });
+    Object.assign(settings, { names: String(d.get('names')), city: String(d.get('city')), theme: String(d.get('theme')), early: Number(d.get('early')) || 0 });
     applyTheme();
     save('traineau.settings', settings);
   });
@@ -523,7 +527,7 @@ function scaleStage() {
   if (st) st.style.setProperty('--s', String(st.clientWidth / 390));
 }
 function route() {
-  if (trip.home !== home().name) trip = buildTrip(trip.year, home());
+  if (trip.home !== home().name || trip.early !== settings.early) trip = buildTrip(trip.year, home(), settings.early);
   wake?.release().catch(() => {}); wake = null;
   document.documentElement.classList.toggle('veil-on', location.hash === '#/veilleuse');
   clearInterval(timer); cancelAnimationFrame(raf); lastMode = ''; lastHere = ''; for (const k in shown) delete shown[k];
